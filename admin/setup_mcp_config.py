@@ -140,12 +140,12 @@ if not args.yes and ask(f"\nWrite this to Scalekit as '{MCP_CONFIG_NAME}'? [y/N]
     sys.exit("Cancelled. Nothing was changed.")
 
 mapping = [McpConfigConnectionToolMapping(connection_name=CONNECTION_NAME, tools=[PREFIX + n for n in chosen])]
-existing = [c for c in actions.list_configs(filter_name=MCP_CONFIG_NAME).configs if c.name == MCP_CONFIG_NAME]
+existing = [c for c in actions.mcp.list_configs(filter_name=MCP_CONFIG_NAME).configs if c.name == MCP_CONFIG_NAME]
 if existing:
-    actions.update_config(config_id=existing[0].id, connection_tool_mappings=mapping)
+    actions.mcp.update_config(config_id=existing[0].id, connection_tool_mappings=mapping)
     config, verb = existing[0], "Updated"
 else:
-    config = actions.create_config(
+    config = actions.mcp.create_config(
         name=MCP_CONFIG_NAME,
         description="Tools the Context.dev research agent may use",
         connection_tool_mappings=mapping,

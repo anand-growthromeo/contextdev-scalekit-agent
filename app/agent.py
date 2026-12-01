@@ -125,7 +125,7 @@ class ResearchAgent:
     def _connect(self):
         """Look up the MCP config and mint a short-lived token that acts as this user."""
         if self._server_url is None:
-            configs = [c for c in self.actions.list_configs(filter_name=MCP_CONFIG_NAME).configs
+            configs = [c for c in self.actions.mcp.list_configs(filter_name=MCP_CONFIG_NAME).configs
                        if c.name == MCP_CONFIG_NAME]
             if not configs:
                 raise RuntimeError(
