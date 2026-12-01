@@ -52,7 +52,8 @@ Browser ──► app/server.py ──► app/agent.py ──► Claude (picks a
 ### 2. Install and configure
 
 ```bash
-git clone <this repo> && cd <this repo>
+git clone https://github.com/nishantchoudhary-sketch/contextdev-scalekit-agent.git
+cd contextdev-scalekit-agent
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
