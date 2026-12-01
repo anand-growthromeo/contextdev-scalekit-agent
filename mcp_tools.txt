@@ -1,0 +1,15 @@
+# Recommended Context.dev tools for this demo agent.
+#
+# This file is only INPUT to admin/setup_mcp_config.py. The running agent never reads it:
+# which tools the agent may use is enforced by the Scalekit Virtual MCP config the script writes.
+# Edit this list, then re-run the script to change what the agent can do.
+#
+# Format: tool name (without the connection prefix), then "#" and why it is here.
+
+company_search          # find companies by industry, location, headcount, funding (2 credits per page of 10)
+people_search           # find people by role, company and location, with profile links (10 credits per page)
+people_enrich           # look up one person from an email, profile URL or name (20 credits)
+web_search              # ranked web results when the structured tools are not enough
+web_answers             # sourced answer to an open research question (10 credits fast, 100 ultra)
+brand_retrieve_unified  # one company's brand profile: logo, colors, description
+get_usage               # your own Context.dev credit balance (free); shows each user has their own account

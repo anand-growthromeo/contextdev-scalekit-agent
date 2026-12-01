@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTM Research Agent</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<style>
+  :root {
+    --bg: #fafaf9; --panel: #ffffff; --text: #1c1917; --muted: #78716c; --border: #e7e5e4;
+    --accent: #4f46e5; --accent-text: #ffffff; --user: #eef2ff; --ok: #15803d; --err: #b91c1c; --warn: #b45309;
+    --code: #f5f5f4; --row-alt: #f5f5ff; --row-hover: #e8e9ff; --th: #eef0fb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c0a09; --panel: #1c1917; --text: #fafaf9; --muted: #a8a29e; --border: #292524;
+      --accent: #818cf8; --accent-text: #0c0a09; --user: #1e1b4b; --ok: #4ade80; --err: #f87171; --warn: #fbbf24;
+      --code: #292524; --row-alt: #22202e; --row-hover: #2d2a47; --th: #26233a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, -apple-system, sans-serif; }
+  .app { max-width: 1100px; margin: 0 auto; height: 100vh; display: flex; flex-direction: column; padding: 0 16px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border); gap: 10px; flex-wrap: wrap; }
+  h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pill { font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); }
+  .pill.ok { color: var(--ok); border-color: var(--ok); }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); padding: 7px 14px; }
+  button.small { padding: 4px 10px; font-size: 13px; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  .card { margin: 40px 0; padding: 28px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; max-width: 560px; }
+  .card { position: relative; }
+  .info { position: absolute; top: 16px; right: 16px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border); color: var(--muted); font: italic 600 13px/20px Georgia, serif; text-align: center; cursor: help; }
+  .info .tip { display: none; position: absolute; top: 28px; right: 0; width: 260px; padding: 10px 12px; border-radius: 8px; background: var(--text); color: var(--bg); font: normal 400 13px/1.45 system-ui, sans-serif; text-align: left; z-index: 5; }
+  .info:hover .tip, .info:focus .tip { display: block; }
+  .card h2 { margin: 0 0 6px; font-size: 18px; }
+  .card p { color: var(--muted); margin: 0 0 16px; }
+  .card a { color: var(--accent); word-break: break-all; }
+  input[type=text] { font: inherit; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text); }
+  input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  #log { flex: 1; overflow-y: auto; padding: 18px 0; display: flex; flex-direction: column; gap: 14px; }
+  .msg { padding: 14px 18px; border-radius: 12px; max-width: 100%; }
+  /* Chat layout: the user's messages sit on the right, the agent's on the left, neither edge to edge. */
+  .msg.user { background: var(--user); align-self: flex-end; white-space: pre-wrap; max-width: 70%; border-bottom-right-radius: 4px; }
+  .msg.bot { background: var(--panel); border: 1px solid var(--border); align-self: flex-start; max-width: 88%; min-width: 0; border-bottom-left-radius: 4px; }
+  .blocked { align-self: flex-start; max-width: 88%; }
+  .msg.bot > :first-child { margin-top: 0; } .msg.bot > :last-child { margin-bottom: 0; }
+  .msg.bot a { color: var(--accent); word-break: break-word; }
+  .msg.bot h2 { font-size: 15px; margin: 20px 0 6px; }
+  .msg.bot ul { padding-left: 20px; margin: 6px 0; }
+  .msg.bot code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .msg.bot hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0 8px; }
+  .msg.bot hr + p { color: var(--muted); font-size: 13px; margin: 0; }
+  /* Results table: rounded, sticky header, striped rows, hover highlight */
+  .tablewrap { overflow: auto; max-height: 520px; border: 1px solid var(--border); border-radius: 10px; margin: 4px 0 6px; }
+  .tablewrap table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  .tablewrap th { position: sticky; top: 0; background: var(--th); text-align: left; font-weight: 600; white-space: nowrap; }
+  .tablewrap th, .tablewrap td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .tablewrap tbody tr:nth-child(even) { background: var(--row-alt); }
+  .tablewrap tbody tr:hover { background: var(--row-hover); }
+  .tablewrap tbody tr:last-child td { border-bottom: 0; }
+  .tablebar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: var(--muted); margin-top: 14px; }
+  .tools { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; display: flex; flex-direction: column; gap: 2px; }
+  .tools .ok::before { content: "✓ "; color: var(--ok); } .tools .fail::before { content: "✗ "; color: var(--err); }
+  .tools .run::before { content: "… "; } .tools .block { color: var(--warn); } .tools .block::before { content: "⛔ "; }
+  .meter { font-size: 12.5px; color: var(--muted); }
+  .banner { margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 13.5px; border: 1px solid var(--warn); color: var(--warn); }
+  .banner button { margin-top: 8px; display: block; }
+  .saved { font-size: 12.5px; color: var(--muted); margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+  .err { color: var(--err); }
+  .hint { color: var(--muted); text-align: center; margin-top: 6vh; }
+  .chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  .chip { text-align: left; max-width: 340px; font-size: 13.5px; }
+  form { display: flex; gap: 8px; padding: 12px 0 18px; }
+  form input { flex: 1; }
+  .blocked { border: 1px dashed var(--warn); border-radius: 12px; padding: 12px 16px; font-size: 13.5px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>GTM Research Agent <span class="meter">Scalekit + Context.dev</span></h1>
+    <div class="row">
+      <span id="who" class="pill" hidden></span>
+      <span id="toolset" class="pill" hidden></span>
+      <span id="pill" class="pill">checking…</span>
+      <button id="newchat" class="small" hidden>New chat</button>
+      <button id="switch" class="small" hidden>Switch user</button>
+    </div>
+  </header>
+
+  <!-- Step 0: pick a name. It becomes the user identifier in the Scalekit tool call logs. -->
+  <section id="namecard" class="card" hidden>
+    <span class="info" tabindex="0" aria-label="About this step">i<span class="tip">Your name becomes your user ID in Scalekit. This user ID is used in the tool call logs to attribute each agent action to a user.</span></span>
+    <h2>Who are you?</h2>
+    <p>Enter your name or a user ID.</p>
+    <form id="nameform" style="padding:0">
+      <input type="text" id="name" placeholder="e.g. alice" maxlength="30" autocomplete="off">
+      <button class="primary">Continue</button>
+    </form>
+    <p id="nameMsg" class="err" style="margin:10px 0 0"></p>
+  </section>
+
+  <!-- Step 1: connect Context.dev through Scalekit -->
+  <section id="connect" class="card" hidden>
+    <h2>Connect your Context.dev account</h2>
+    <p>You sign in to Context.dev once. Scalekit stores your token, so this app never sees it.</p>
+    <button class="primary" id="connectBtn">Connect Context.dev</button>
+    <p id="connectMsg" style="margin:14px 0 0"></p>
+  </section>
+
+  <main id="chat" hidden style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <div id="log">
+      <div class="hint" id="hint">
+        Find target accounts, the people who run them, and what they are doing right now.
+        <div class="chips">
+          <button class="chip">Find 10 US startups that raised a seed or Series A in the last 3 months and build AI agents. Show funding stage, amount and date, with each founder or CEO and their LinkedIn URL.</button>
+          <button class="chip">For the first 3 companies, what have they announced recently and which roles are they hiring for?</button>
+          <button class="chip">Set up a monitor that alerts me when stripe.com/pricing changes.</button>
+        </div>
+      </div>
+    </div>
+    <form id="form">
+      <input type="text" id="input" placeholder="Describe the accounts or people you are looking for…" autocomplete="off" maxlength="4000">
+      <button class="primary" id="send">Send</button>
+    </form>
+  </main>
+</div>
+
+<script>
+// ---- identity: a name + random suffix. Sent as X-User-Id; Scalekit uses it as the user identifier.
+const $ = (id) => document.getElementById(id);
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+  clear: () => { try { localStorage.clear(); } catch (e) {} },
+};
+let uid = store.get("cd_uid_v2");
+const api = (path, opts = {}) =>
+  fetch(path, { ...opts, headers: { "X-User-Id": uid, "Content-Type": "application/json", ...(opts.headers || {}) } });
+const md = (text) => DOMPurify.sanitize(marked.parse(text), { ADD_ATTR: ["target"] });
+let busy = false, poll = null;
+
+function show(connected) {
+  $("connect").hidden = connected;
+  $("chat").hidden = !connected;
+  $("newchat").hidden = !connected;
+  $("pill").textContent = connected ? "Context.dev connected" : "Not connected";
+  $("pill").classList.toggle("ok", connected);
+  if (connected) { $("input").focus(); loadToolSet(); }
+}
+
+// Which tools Scalekit exposes to this user. Calls no Context.dev tool, so it costs no credits.
+async function loadToolSet() {
+  try {
+    const r = await api("/api/whoami");
+    if (!r.ok) return;
+    const d = await r.json();
+    $("toolset").hidden = false;
+    $("toolset").textContent = `${d.tools.length} tools`;
+    $("toolset").title = "Tools Scalekit allows this agent:\n" + d.tools.join("\n");
+  } catch (e) {}
+}
+
+function start() {
+  if (!uid) { $("namecard").hidden = false; $("pill").hidden = true; $("name").focus(); return; }
+  $("namecard").hidden = true; $("pill").hidden = false;
+  $("who").hidden = false; $("who").textContent = uid.replace(/_[0-9a-f]{6}$/, "");
+  $("switch").hidden = false;
+  refresh();
+}
+
+$("nameform").onsubmit = (e) => {
+  e.preventDefault();
+  // Spaces and symbols become hyphens, so any name works: "Nishant C" -> "nishant-c".
+  const name = $("name").value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
+  if (!name) { $("nameMsg").textContent = "Enter a name or a user ID."; return; }
+  uid = name + "_" + crypto.randomUUID().replace(/-/g, "").slice(0, 6); // 8-64 chars, matches the server check
+  store.set("cd_uid_v2", uid);
+  start();
+};
+$("switch").onclick = () => { store.clear(); location.reload(); };
+
+async function refresh() {
+  try {
+    const r = await api("/api/status");
+    if (!r.ok) throw new Error(await r.text());
+    const { status } = await r.json();
+    show(status === "ACTIVE");
+    return status === "ACTIVE";
+  } catch (e) {
+    $("pill").textContent = "Server error";
+    $("connect").hidden = false;
+    $("connectMsg").innerHTML = '<span class="err">Could not reach Scalekit: ' + String(e.message).slice(0, 200).replace(/</g, "&lt;") + "</span>";
+    return false;
+  }
+}
+
+// The Context.dev sign-in opens in its own tab. Once Scalekit reports the account ACTIVE, this page closes
+// that tab and takes focus back, so the user lands in the chat without doing anything.
+let authTab = null;
+
+function openAuthTab(link) {
+  // Opened without "noopener" on purpose: we need the handle to close the tab afterwards.
+  if (authTab && !authTab.closed) authTab.location = link; else authTab = window.open(link, "_blank");
+}
+
+$("connectBtn").onclick = async () => {
+  $("connectBtn").disabled = true;
+  authTab = window.open("", "_blank");   // open during the click, before any await, so it is not blocked as a popup
+  try {
+    const r = await api("/api/connect", { method: "POST" });
+    const { status, link } = await r.json();
+    if (status === "ACTIVE") { authTab?.close(); return refresh(); }
+    openAuthTab(link);
+    const a = document.createElement("a");
+    a.href = link; a.textContent = "Open the Context.dev sign-in page";
+    a.onclick = (e) => { e.preventDefault(); openAuthTab(link); };
+    $("connectMsg").replaceChildren(a, document.createTextNode(" if it did not open. Approve access there; this page continues by itself."));
+    clearInterval(poll);
+    poll = setInterval(async () => {
+      if (await refresh()) {
+        clearInterval(poll);
+        try { authTab?.close(); } catch (e) {}
+        window.focus();
+      }
+    }, 2000);
+  } catch (e) { authTab?.close(); throw e; }
+  finally { $("connectBtn").disabled = false; }
+};
+
+// ---- chat -------------------------------------------------------------------------------------
+function addMsg(cls) {
+  $("hint")?.remove();
+  const el = document.createElement("div");
+  el.className = "msg " + cls;
+  $("log").appendChild(el);
+  $("log").scrollTop = $("log").scrollHeight;
+  return el;
+}
+
+async function send(text) {
+  if (busy || !text.trim()) return;
+  busy = true; $("send").disabled = true; $("input").value = "";
+  addMsg("user").textContent = text;
+  const bot = addMsg("bot");
+  const tools = document.createElement("div"); tools.className = "tools";
+  const meter = document.createElement("div"); meter.className = "meter";
+  const body = document.createElement("div");
+  bot.append(tools, meter, body);
+  body.textContent = "Researching…"; body.style.color = "var(--muted)";
+  try {
+    const r = await api("/api/chat", { method: "POST", body: JSON.stringify({ message: text }) });
+    if (!r.ok) throw new Error(await r.text());
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
+        if (!line.startsWith("data:")) continue;
+        handle(JSON.parse(line.slice(5)), { tools, meter, body, bot });
+        $("log").scrollTop = $("log").scrollHeight;
+      }
+    }
+  } catch (e) {
+    body.className = "err"; body.style.color = ""; body.textContent = "Error: " + e.message;
+  }
+  busy = false; $("send").disabled = false; $("input").focus();
+}
+
+// Turn each Markdown table into a styled, scrollable block with a CSV download.
+function decorateTables(root) {
+  root.querySelectorAll("table").forEach((table) => {
+    const wrap = document.createElement("div"); wrap.className = "tablewrap";
+    const bar = document.createElement("div"); bar.className = "tablebar";
+    const rows = table.querySelectorAll("tbody tr").length;
+    const btn = document.createElement("button"); btn.className = "small"; btn.textContent = "Download CSV";
+    btn.onclick = () => downloadCsv(table);
+    bar.append(document.createTextNode(rows + " rows"), btn);
+    table.replaceWith(wrap); wrap.appendChild(table);
+    wrap.before(bar);
+  });
+}
+
+function downloadCsv(table) {
+  const cell = (c) => {
+    let t = c.innerText.trim();
+    c.querySelectorAll("a").forEach((a) => { if (!t.includes(a.href)) t += " " + a.href; }); // keep URLs in the CSV
+    return '"' + t.replace(/"/g, '""') + '"';
+  };
+  const csv = [...table.querySelectorAll("tr")].map((tr) => [...tr.children].map(cell).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "results.csv"; a.click();
+}
+
+function handle(ev, { tools, meter, body, bot }) {
+  if (ev.type === "tool_start") {
+    const d = document.createElement("div"); d.className = "run"; d.dataset.name = ev.name; d.textContent = ev.name;
+    tools.appendChild(d);
+  } else if (ev.type === "tool") {
+    const d = [...tools.children].find((x) => x.className === "run" && x.dataset.name === ev.name);
+    if (d) {
+      if (ev.grade) { d.className = ev.ok ? "ok" : "fail"; d.textContent = `graded page: ${ev.grade.relevant} of ${ev.grade.total} relevant`; }
+      else if (ev.refused_by_scalekit) { d.className = "block"; d.textContent = `${ev.name} refused by Scalekit: not in this agent's tool set`; }
+      else if (ev.blocked) { d.className = "block"; d.textContent = `${ev.name} refused by the credit guardrail`; }
+      else { d.className = ev.ok ? "ok" : "fail"; d.textContent = ev.name + (ev.ok ? "" : "  failed"); }
+    }
+    meter.textContent = `Credits this run: ~${ev.credits} of ${ev.cap}`;
+  } else if (ev.type === "answer") {
+    body.style.color = ""; body.innerHTML = md(ev.text);
+    body.querySelectorAll("a").forEach((a) => { a.target = "_blank"; a.rel = "noopener"; });
+    decorateTables(body);
+    meter.remove();
+    const s = document.createElement("div"); s.className = "saved"; s.textContent = "Saved to " + ev.file;
+    bot.appendChild(s);
+    if (ev.stopped === "budget") {
+      const b = document.createElement("div"); b.className = "banner";
+      b.textContent = `This run reached its ${ev.cap}-credit limit and stopped. Continuing would spend more of your Context.dev credits.`;
+      const go = document.createElement("button"); go.className = "primary small";
+      go.textContent = `Approve another ${ev.cap} credits and continue`;
+      go.onclick = () => { go.disabled = true; send("Continue where you stopped."); };
+      b.appendChild(go); bot.appendChild(b);
+    } else if (ev.stopped === "low_yield") {
+      const b = document.createElement("div"); b.className = "banner";
+      b.textContent = "Run ended early: too few results matched your criteria, so no more credits were spent. Try a narrower question.";
+      bot.appendChild(b);
+    }
+  } else if (ev.type === "error") {
+    body.className = "err"; body.style.color = ""; body.textContent = "Error: " + ev.message;
+  }
+}
+
+$("form").onsubmit = (e) => { e.preventDefault(); send($("input").value); };
+document.querySelectorAll(".chip").forEach((c) => (c.onclick = () => send(c.textContent)));
+$("newchat").onclick = async () => {
+  if (busy) return;
+  await api("/api/reset", { method: "POST" });
+  $("log").innerHTML = "";
+  const h = document.createElement("div"); h.className = "hint"; h.id = "hint"; h.textContent = "New chat.";
+  $("log").appendChild(h);
+};
+
+start();
+</script>
+</body>
+</html>
