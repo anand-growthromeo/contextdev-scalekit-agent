@@ -1,7 +1,7 @@
 """ADMIN script: choose which Context.dev tools this agent may use. The choice is stored in Scalekit.
 
-Run it once after connecting a user (examples/step1_connect_user.py), and again whenever you want to change
-what the agent can do. It creates or updates a Scalekit "Virtual MCP server" (an MCP config) named
+Run it once after creating the connection in Scalekit, and again whenever you want to change
+what the agent can do. No user has to be connected first. It creates or updates a Scalekit "Virtual MCP server" (an MCP config) named
 MCP_CONFIG_NAME. The running agent only ever sees the tools in that config, and Scalekit refuses
 any other tool. The agent code lists no tools.
 
@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "app"))  # the shared modules live in app/
 
 from scalekit.actions.models.mcp_config import McpConfigConnectionToolMapping  # noqa: E402
 
-from common import CONNECTION_NAME, MCP_CONFIG_NAME, USER_ID, get_actions  # noqa: E402
+from common import CONNECTION_NAME, MCP_CONFIG_NAME, get_actions  # noqa: E402
 
 RECOMMENDED_FILE = ROOT / "mcp_tools.txt"
 PREFIX = CONNECTION_NAME + "_"
@@ -67,12 +67,19 @@ def ask(prompt: str) -> str:
     return input(prompt).strip()
 
 
-# ---- 1. Every tool Scalekit offers on this connection (needs one connected account) --------------
+# ---- 1. Every tool Scalekit offers on this connection (no connected user needed) ----------------
 actions = get_actions()
-scoped = actions.list_scoped_tools(identifier=USER_ID, connection_names=[CONNECTION_NAME], page_size=100)
-catalog = sorted((s.tool.definition for s in scoped.tools if s.tool and s.tool.definition), key=lambda d: d["name"])
+definitions, page_token = [], None
+while True:
+    page = actions.list_tools(connection_name=CONNECTION_NAME, page_size=100, page_token=page_token)
+    definitions.extend(t.definition for t in page.tools if t.definition)
+    page_token = page.next_page_token
+    if not page_token:
+        break
+catalog = sorted(definitions, key=lambda d: d["name"])
 if not catalog:
-    sys.exit(f"No tools found for '{CONNECTION_NAME}'. Run examples/step1_connect_user.py first and check the connection name.")
+    sys.exit(f"No tools found for '{CONNECTION_NAME}'. Check that the connection exists in AgentKit > Connections "
+             "and that its name matches CONTEXTDEV_CONNECTION_NAME in .env.")
 by_name = {short(d["name"]): d for d in catalog}
 recommended = load_recommended()
 missing = [n for n, _ in recommended if n not in by_name]

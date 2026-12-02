@@ -62,17 +62,9 @@ cp .env.example .env               # then fill in the values
 
 `.env` is gitignored. Never commit it.
 
-### 3. Connect one user
+### 3. Choose the agent's tools (stored in Scalekit)
 
-Scalekit lists a connection's tools for a connected user, so connect the demo user first:
-
-```bash
-python examples/step1_connect_user.py
-```
-
-It prints an authorization link. Open it, sign in to Context.dev, approve, and press Enter. The account status becomes `ACTIVE`.
-
-### 4. Choose the agent's tools (stored in Scalekit)
+You do this as the developer, before any user connects.
 
 ```bash
 python admin/setup_mcp_config.py
@@ -99,7 +91,7 @@ python app/server.py
 Open http://localhost:8000.
 
 1. Enter a name. It becomes your user ID in Scalekit.
-2. Click **Connect Context.dev**, sign in and approve. The sign-in tab closes and the chat opens.
+2. Click **Connect Context.dev**, sign in to Context.dev and approve. Each user does this once. The sign-in tab closes and the chat opens.
 3. Ask for accounts, people or signals. Answers come back as a table with a CSV download, then a summary.
 
 To see two users, open the app in a second browser profile, enter a different name and connect a second Context.dev account. Then open **AgentKit > Logs** in Scalekit: each call carries the identifier of the user it ran for.
@@ -115,9 +107,10 @@ To see two users, open the app in a second browser profile, enter a different na
 
 ### Terminal
 
-The same agent runs without a browser, as the user in `DEMO_USER_ID`:
+The same agent runs without a browser, as the user in `DEMO_USER_ID`. Connect that user once, then run the other steps:
 
 ```bash
+python examples/step1_connect_user.py        # prints an authorization link; approve it in the browser
 python examples/step2_list_scoped_tools.py   # all tools on the connection vs. what the agent gets
 python examples/step3_first_tool_call.py stripe   # one direct tool call, no LLM
 python examples/step4_research_agent.py "Find 5 fintech startups in New York that raised a Series A this year"
@@ -174,7 +167,7 @@ This is a local demo. Before you put an agent like this in front of customers, y
 |---|---|
 | `Missing or unfilled in .env` | `.env` not created, or a value is still a placeholder |
 | `No Scalekit MCP config named ...` | Run `python admin/setup_mcp_config.py` |
-| `No tools found for 'contextdevmcp'` | No connected user yet. Run `python examples/step1_connect_user.py`, and check the connection name |
+| `No tools found for 'contextdevmcp'` | The connection is missing in **AgentKit > Connections**, or its name differs from `CONTEXTDEV_CONNECTION_NAME` |
 | Status stays `PENDING_AUTH` | Consent not finished in the browser. Click Connect again; links expire after a few minutes |
 | `ScalekitException` on `/oauth/token` | Wrong environment URL, client ID or secret |
 | A tool shows ✗ in the chat | The tool returned an error. Claude receives it and can retry or move on |
